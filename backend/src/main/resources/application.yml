@@ -1,0 +1,50 @@
+spring:
+  application:
+    name: backend
+  profiles:
+    active: dev
+  jpa:
+    hibernate:
+      ddl-auto: validate # Flyway owns the schema; Hibernate must never auto-generate DDL
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
+
+logging:
+  level:
+    com.tradesettle: DEBUG
+
+# Statutory charge rates are illustrative, not real NSE rates.
+# Keeping them here (never hardcoded in code) means a new charge or a rate
+# change never requires touching ChargeCalculator implementations.
+tradesettle:
+  charges:
+    stt:
+      delivery-rate: 0.001
+      intraday-sell-rate: 0.00025
+    brokerage:
+      flat-per-order: 20.00
+      percent-of-turnover: 0.0003
+    exchange-transaction-rate: 0.0000345
+    sebi-fee-rate: 0.000001
+    gst-rate: 0.18
+    stamp-duty-buy-rate: 0.00015
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+  datasource:
+    url: jdbc:postgresql://localhost:5432/tradesettle
+    username: tradesettle
+    password: tradesettle
+  jpa:
+    show-sql: true

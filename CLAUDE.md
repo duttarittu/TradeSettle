@@ -10,7 +10,15 @@ This is a portfolio project for Java backend / full-stack interviews. The owner 
 to explain every line, so clarity beats cleverness.
 
 ## Tech stack
-- Java 21, Spring Boot 3.x, Maven
+- Java 21, Spring Boot 4.x (Spring Framework 7), Maven
+  - Switched from the originally planned 3.x on Day 1 because Spring Initializr no longer
+    generates 3.x projects. Things that differ from 3.x and may surprise you:
+    - Starter artifact names changed, e.g. `spring-boot-starter-webmvc` (not `-web`),
+      `spring-boot-starter-flyway` (not a separate `org.flywaydb` starter only).
+    - No single `spring-boot-starter-test`; test support is split into per-module
+      `*-test` starters (`spring-boot-starter-webmvc-test`, `-data-jpa-test`, etc.).
+    - springdoc-openapi needs the 3.x line (`springdoc-openapi-starter-webmvc-ui:3.2.1`),
+      not 2.x — 2.x targets Spring Framework 6 and is not Boot-4 compatible.
 - Spring Web, Spring Data JPA (Hibernate), Spring Validation, Spring Security (JWT)
 - PostgreSQL (via Docker), Flyway for schema migrations
 - Redis for caching (added on Day 4)

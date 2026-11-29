@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: tradesettle-postgres
+    environment:
+      POSTGRES_DB: tradesettle
+      POSTGRES_USER: tradesettle
+      POSTGRES_PASSWORD: tradesettle
+    ports:
+      - "5432:5432"
+    volumes:
+      - tradesettle-postgres-data:/var/lib/postgresql/data
+
+volumes:
+  tradesettle-postgres-data:
