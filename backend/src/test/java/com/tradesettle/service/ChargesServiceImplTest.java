@@ -1,6 +1,7 @@
 package com.tradesettle.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -17,19 +18,23 @@ import com.tradesettle.charges.TestCharges;
 import com.tradesettle.dto.ChargeBreakdown;
 import com.tradesettle.entity.Side;
 import com.tradesettle.entity.TradeType;
+import com.tradesettle.repository.InstrumentRepository;
 
 class ChargesServiceImplTest {
 
     // Mirrors the @Order Spring would apply in production: GST last, so it can
     // read brokerage/exchange/SEBI fee out of the context the earlier calculators
-    // populated.
+    // populated. These tests only exercise calculateCharges(), which never
+    // touches the repository, so it's an unstubbed mock purely to satisfy the
+    // constructor; preview() is covered separately in ChargesControllerTest.
     private final ChargesService service = new ChargesServiceImpl(List.of(
             new SttCalculator(TestCharges.properties()),
             new BrokerageCalculator(TestCharges.properties()),
             new ExchangeChargeCalculator(TestCharges.properties()),
             new SebiFeeCalculator(TestCharges.properties()),
             new StampDutyCalculator(TestCharges.properties()),
-            new GstCalculator(TestCharges.properties())));
+            new GstCalculator(TestCharges.properties())),
+            mock(InstrumentRepository.class));
 
     @Test
     void calculateCharges_deliveryBuy_capsBrokerageAndChargesStampDuty() {

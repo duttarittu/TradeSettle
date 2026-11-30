@@ -10,19 +10,28 @@ import com.tradesettle.charges.ChargeCalculationContext;
 import com.tradesettle.charges.ChargeCalculator;
 import com.tradesettle.charges.ChargeType;
 import com.tradesettle.dto.ChargeBreakdown;
+import com.tradesettle.dto.ChargesPreviewRequest;
+import com.tradesettle.dto.ChargesPreviewResponse;
+import com.tradesettle.entity.Instrument;
 import com.tradesettle.entity.Side;
 import com.tradesettle.entity.TradeType;
+import com.tradesettle.exception.ResourceNotFoundException;
+import com.tradesettle.repository.InstrumentRepository;
 
 @Service
 public class ChargesServiceImpl implements ChargesService {
+
+    private static final int MONEY_SCALE = 2;
 
     // Spring injects every ChargeCalculator bean here, sorted by each one's
     // @Order. ChargesServiceImpl never names a concrete calculator, so adding a
     // new charge later means adding a new @Component, not touching this class.
     private final List<ChargeCalculator> calculators;
+    private final InstrumentRepository instrumentRepository;
 
-    public ChargesServiceImpl(List<ChargeCalculator> calculators) {
+    public ChargesServiceImpl(List<ChargeCalculator> calculators, InstrumentRepository instrumentRepository) {
         this.calculators = calculators;
+        this.instrumentRepository = instrumentRepository;
     }
 
     @Override
@@ -47,5 +56,37 @@ public class ChargesServiceImpl implements ChargesService {
                 context.computed(ChargeType.STAMP_DUTY),
                 context.computed(ChargeType.GST),
                 total);
+    }
+
+    @Override
+    public ChargesPreviewResponse preview(ChargesPreviewRequest request) {
+        Instrument instrument = instrumentRepository.findBySymbol(request.symbol())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Instrument with symbol '" + request.symbol() + "' not found"));
+
+        ChargeBreakdown charges = calculateCharges(request.side(), request.tradeType(), request.quantity(), request.price());
+        BigDecimal turnover = request.price().multiply(BigDecimal.valueOf(request.quantity()))
+                .setScale(MONEY_SCALE, RoundingMode.HALF_UP);
+
+        // Buying costs you the turnover plus every charge; selling nets you the
+        // turnover minus every charge. Only the side that actually applies is set.
+        BigDecimal totalCost = null;
+        BigDecimal netProceeds = null;
+        if (request.side() == Side.BUY) {
+            totalCost = turnover.add(charges.totalCharges());
+        } else {
+            netProceeds = turnover.subtract(charges.totalCharges());
+        }
+
+        return new ChargesPreviewResponse(
+                instrument.getSymbol(),
+                request.side(),
+                request.tradeType(),
+                request.quantity(),
+                request.price(),
+                turnover,
+                charges,
+                totalCost,
+                netProceeds);
     }
 }
