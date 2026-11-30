@@ -1,5 +1,6 @@
 package com.tradesettle.repository;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -20,4 +21,6 @@ public interface HoldingRepository extends JpaRepository<Holding, Long> {
     @Query("select h from Holding h where h.user.id = :userId and h.instrument.id = :instrumentId")
     Optional<Holding> findByUserIdAndInstrumentIdForUpdate(@Param("userId") Long userId,
                                                             @Param("instrumentId") Long instrumentId);
+
+    List<Holding> findByUserId(Long userId);
 }
