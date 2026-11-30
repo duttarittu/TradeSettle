@@ -30,12 +30,14 @@ tradesettle:
       delivery-rate: 0.001
       intraday-sell-rate: 0.00025
     brokerage:
-      flat-per-order: 20.00
       percent-of-turnover: 0.0003
+      max-per-order: 20.00
     exchange-transaction-rate: 0.0000345
     sebi-fee-rate: 0.000001
     gst-rate: 0.18
-    stamp-duty-buy-rate: 0.00015
+    stamp-duty:
+      delivery-buy-rate: 0.00015
+      intraday-buy-rate: 0.00003
 
 ---
 spring:
