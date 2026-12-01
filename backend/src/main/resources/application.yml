@@ -38,6 +38,8 @@ tradesettle:
     stamp-duty:
       delivery-buy-rate: 0.00015
       intraday-buy-rate: 0.00003
+  settlement:
+    pool-size: 4
 
 ---
 spring:
