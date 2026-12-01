@@ -14,12 +14,17 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
+import com.tradesettle.dto.ClientObligationResponse;
+import com.tradesettle.dto.SettlementRunResponse;
 import com.tradesettle.entity.SettlementMode;
 import com.tradesettle.entity.SettlementRun;
 import com.tradesettle.entity.SettlementStatus;
 import com.tradesettle.entity.Trade;
 import com.tradesettle.entity.TradeStatus;
+import com.tradesettle.exception.ResourceNotFoundException;
 import com.tradesettle.exception.SettlementAlreadyRunException;
+import com.tradesettle.mapper.SettlementMapper;
+import com.tradesettle.repository.ClientObligationRepository;
 import com.tradesettle.repository.SettlementRunRepository;
 import com.tradesettle.repository.TradeRepository;
 import com.tradesettle.settlement.ClientSettlementProcessor;
@@ -31,17 +36,23 @@ public class SettlementServiceImpl implements SettlementService {
 
     private final TradeRepository tradeRepository;
     private final SettlementRunRepository settlementRunRepository;
+    private final ClientObligationRepository clientObligationRepository;
     private final ClientSettlementProcessor clientSettlementProcessor;
     private final ExecutorService settlementExecutor;
+    private final SettlementMapper settlementMapper;
 
     public SettlementServiceImpl(TradeRepository tradeRepository,
                                   SettlementRunRepository settlementRunRepository,
+                                  ClientObligationRepository clientObligationRepository,
                                   ClientSettlementProcessor clientSettlementProcessor,
-                                  ExecutorService settlementExecutor) {
+                                  ExecutorService settlementExecutor,
+                                  SettlementMapper settlementMapper) {
         this.tradeRepository = tradeRepository;
         this.settlementRunRepository = settlementRunRepository;
+        this.clientObligationRepository = clientObligationRepository;
         this.clientSettlementProcessor = clientSettlementProcessor;
         this.settlementExecutor = settlementExecutor;
+        this.settlementMapper = settlementMapper;
     }
 
     // Deliberately NOT @Transactional: every step below already manages its own
@@ -53,7 +64,7 @@ public class SettlementServiceImpl implements SettlementService {
     // buys nothing, since worker threads can't inherit this thread's
     // transaction anyway.
     @Override
-    public SettlementRun runSettlement(LocalDate date, SettlementMode mode) {
+    public SettlementRunResponse runSettlement(LocalDate date, SettlementMode mode) {
         SettlementRun run = startRun(date, mode);
         Instant startedAt = run.getStartedAt();
 
@@ -66,7 +77,26 @@ public class SettlementServiceImpl implements SettlementService {
                 ? settleInParallel(run, tradesByUser)
                 : settleSequentially(run, tradesByUser);
 
-        return finishRun(run, pendingTrades.size(), counts, startedAt);
+        SettlementRun finished = finishRun(run, pendingTrades.size(), counts, startedAt);
+        return settlementMapper.toResponse(finished);
+    }
+
+    @Override
+    public SettlementRunResponse getRun(LocalDate date) {
+        return settlementMapper.toResponse(findRunByDate(date));
+    }
+
+    @Override
+    public List<ClientObligationResponse> getObligations(LocalDate date) {
+        SettlementRun run = findRunByDate(date);
+        return clientObligationRepository.findBySettlementRun_Id(run.getId()).stream()
+                .map(settlementMapper::toResponse)
+                .toList();
+    }
+
+    private SettlementRun findRunByDate(LocalDate date) {
+        return settlementRunRepository.findBySettlementDate(date)
+                .orElseThrow(() -> new ResourceNotFoundException("No settlement run found for date " + date));
     }
 
     // Insert-first, ask-forgiveness-later: we don't SELECT for an existing run
