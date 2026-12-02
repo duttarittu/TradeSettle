@@ -40,6 +40,12 @@ tradesettle:
       intraday-buy-rate: 0.00003
   settlement:
     pool-size: 4
+    schedule:
+      enabled: true
+      # 6-field Spring cron: second minute hour day-of-month month day-of-week.
+      # 18:30:00, Monday through Friday.
+      cron: "0 30 18 * * MON-FRI"
+      zone: "Asia/Kolkata"
   security:
     jwt:
       # Never hardcode the real secret: JWT_SECRET must be set outside dev.

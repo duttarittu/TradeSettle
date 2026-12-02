@@ -39,8 +39,9 @@ import com.tradesettle.service.SettlementService;
 // calculators, and ClientSettlementProcessor's real transactional behaviour, not
 // a JPA-only slice. Deliberately not @Transactional - the concurrency test needs
 // two real application threads committing independently, not one test-bound
-// transaction shared between them.
-@SpringBootTest
+// transaction shared between them. The scheduled job is disabled here too, so
+// it never fires against today's real date while this test is running.
+@SpringBootTest(properties = "tradesettle.settlement.schedule.enabled=false")
 @Testcontainers
 class SettlementIntegrationTest {
 

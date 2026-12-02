@@ -27,7 +27,7 @@ import com.tradesettle.repository.InstrumentRepository;
 // real Redis - none of which exist in a plain Mockito test or a @WebMvcTest
 // slice (see InstrumentServiceImplTest / InstrumentControllerTest for those,
 // neither of which needs Redis at all).
-@SpringBootTest
+@SpringBootTest(properties = "tradesettle.settlement.schedule.enabled=false")
 @Testcontainers
 class InstrumentCacheIntegrationTest {
 
