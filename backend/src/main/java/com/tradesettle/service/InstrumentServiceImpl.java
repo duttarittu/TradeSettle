@@ -1,5 +1,9 @@
 package com.tradesettle.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.cache.annotation.CachePut;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -16,6 +20,9 @@ import com.tradesettle.repository.InstrumentRepository;
 @Service
 public class InstrumentServiceImpl implements InstrumentService {
 
+    private static final Logger log = LoggerFactory.getLogger(InstrumentServiceImpl.class);
+    private static final String INSTRUMENTS_CACHE = "instruments";
+
     private final InstrumentRepository instrumentRepository;
     private final InstrumentMapper instrumentMapper;
 
@@ -29,8 +36,13 @@ public class InstrumentServiceImpl implements InstrumentService {
         return instrumentRepository.findAll(pageable).map(instrumentMapper::toResponse);
     }
 
+    // Caches the DTO, not the entity: InstrumentResponse is a plain, already-
+    // mapped record with no lazy associations or Hibernate proxy state to
+    // break on deserialization - exactly what a JSON cache entry should hold.
     @Override
+    @Cacheable(cacheNames = INSTRUMENTS_CACHE, key = "#symbol")
     public InstrumentResponse getBySymbol(String symbol) {
+        log.debug("Cache miss for instrument '{}': querying the database", symbol);
         return instrumentMapper.toResponse(findBySymbolOrThrow(symbol));
     }
 
@@ -43,7 +55,16 @@ public class InstrumentServiceImpl implements InstrumentService {
         return instrumentMapper.toResponse(saved);
     }
 
+    // @CachePut, not @CacheEvict: this method already computes the exact,
+    // correct, fresh value getBySymbol would otherwise have to re-fetch from
+    // the database on the very next call. Evicting would leave the cache
+    // empty until that next read repopulates it - a guaranteed DB hit right
+    // after every price update, for data we already had in hand. @CachePut
+    // always runs the method and then unconditionally stores its return value
+    // under the same key getBySymbol reads from, so the cache is correct
+    // immediately, with no gap.
     @Override
+    @CachePut(cacheNames = INSTRUMENTS_CACHE, key = "#symbol")
     public InstrumentResponse updatePrice(String symbol, InstrumentPriceUpdateRequest request) {
         Instrument instrument = findBySymbolOrThrow(symbol);
         instrument.setLastPrice(request.lastPrice());

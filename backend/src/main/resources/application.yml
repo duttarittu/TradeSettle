@@ -47,6 +47,9 @@ tradesettle:
       # (it's in version control), so it is only safe for local development.
       secret: ${JWT_SECRET:dev-only-insecure-jwt-signing-secret-please-change-before-any-deployment}
       expiration-minutes: 60
+  cache:
+    key-prefix: "tradesettle::"
+    ttl-minutes: 10
 
 ---
 spring:
@@ -59,6 +62,10 @@ spring:
     password: tradesettle
   jpa:
     show-sql: true
+  data:
+    redis:
+      host: localhost
+      port: 6379
 
 tradesettle:
   security:
