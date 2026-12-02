@@ -12,12 +12,14 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.data.core.TypeInformation;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.tradesettle.config.SecurityConfig;
 import com.tradesettle.controller.ChargesController;
 import com.tradesettle.controller.InstrumentController;
 import com.tradesettle.controller.SettlementController;
@@ -33,7 +35,9 @@ import com.tradesettle.service.TradeService;
 // JSON, unmapped URL), and by stubbing the mocked service only where the real
 // trigger needs infrastructure a @WebMvcTest slice doesn't load (a real
 // repository, for the sort-property case).
+// SecurityConfig must be imported: see InstrumentControllerTest for why.
 @WebMvcTest(controllers = {InstrumentController.class, TradeController.class, ChargesController.class, SettlementController.class})
+@Import(SecurityConfig.class)
 class GlobalExceptionHandlerTest {
 
     @Autowired

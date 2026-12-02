@@ -14,6 +14,7 @@ import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
@@ -21,6 +22,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import tools.jackson.databind.ObjectMapper;
+import com.tradesettle.config.SecurityConfig;
 import com.tradesettle.dto.InstrumentCreateRequest;
 import com.tradesettle.dto.InstrumentPriceUpdateRequest;
 import com.tradesettle.dto.InstrumentResponse;
@@ -28,7 +30,13 @@ import com.tradesettle.exception.DuplicateResourceException;
 import com.tradesettle.exception.ResourceNotFoundException;
 import com.tradesettle.service.InstrumentService;
 
+// @WebMvcTest slices don't pick up application @Configuration classes, so
+// without this import Spring Boot's auto-configured "secure everything"
+// default would apply instead of our actual (currently permit-all)
+// SecurityFilterChain - importing it keeps this test exercising the real
+// security configuration rather than a fake unsecured one.
 @WebMvcTest(InstrumentController.class)
+@Import(SecurityConfig.class)
 class InstrumentControllerTest {
 
     @Autowired

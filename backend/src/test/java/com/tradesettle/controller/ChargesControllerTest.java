@@ -11,11 +11,13 @@ import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import tools.jackson.databind.ObjectMapper;
+import com.tradesettle.config.SecurityConfig;
 import com.tradesettle.dto.ChargeBreakdown;
 import com.tradesettle.dto.ChargesPreviewRequest;
 import com.tradesettle.dto.ChargesPreviewResponse;
@@ -24,7 +26,9 @@ import com.tradesettle.entity.TradeType;
 import com.tradesettle.exception.ResourceNotFoundException;
 import com.tradesettle.service.ChargesService;
 
+// See InstrumentControllerTest for why SecurityConfig must be imported here.
 @WebMvcTest(ChargesController.class)
+@Import(SecurityConfig.class)
 class ChargesControllerTest {
 
     @Autowired

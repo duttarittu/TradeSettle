@@ -40,6 +40,13 @@ tradesettle:
       intraday-buy-rate: 0.00003
   settlement:
     pool-size: 4
+  security:
+    jwt:
+      # Never hardcode the real secret: JWT_SECRET must be set outside dev.
+      # This default is long enough for HS256 (>= 256 bits) but is public
+      # (it's in version control), so it is only safe for local development.
+      secret: ${JWT_SECRET:dev-only-insecure-jwt-signing-secret-please-change-before-any-deployment}
+      expiration-minutes: 60
 
 ---
 spring:
@@ -52,3 +59,9 @@ spring:
     password: tradesettle
   jpa:
     show-sql: true
+
+tradesettle:
+  security:
+    admin:
+      email: ${ADMIN_EMAIL:admin@tradesettle.local}
+      password: ${ADMIN_PASSWORD:ChangeMe123!}

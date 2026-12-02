@@ -15,9 +15,11 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.tradesettle.config.SecurityConfig;
 import com.tradesettle.dto.ClientObligationResponse;
 import com.tradesettle.dto.SettlementRunResponse;
 import com.tradesettle.entity.SettlementMode;
@@ -26,7 +28,9 @@ import com.tradesettle.exception.ResourceNotFoundException;
 import com.tradesettle.exception.SettlementAlreadyRunException;
 import com.tradesettle.service.SettlementService;
 
+// See InstrumentControllerTest for why SecurityConfig must be imported here.
 @WebMvcTest(SettlementController.class)
+@Import(SecurityConfig.class)
 class SettlementControllerTest {
 
     @Autowired

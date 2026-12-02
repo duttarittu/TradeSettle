@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -124,7 +123,11 @@ class SettlementServiceImplTest {
         Trade user2TradeA = tradeOf(200L, user2);
         when(tradeRepository.findByStatusAndTradeDateFetchingUserAndInstrument(TradeStatus.PENDING, DATE))
                 .thenReturn(List.of(user1TradeA, user1TradeB, user2TradeA));
-        doThrow(new RuntimeException("boom")).when(clientSettlementProcessor)
+        // lenient(): PARALLEL mode calls this mock from two different executor
+        // threads at once (one per client); Mockito's strict-stub argument
+        // matching isn't safe against that and can throw a spurious
+        // PotentialStubbingProblem instead of the mismatch simply not applying.
+        lenient().doThrow(new RuntimeException("boom")).when(clientSettlementProcessor)
                 .settleClient(any(), eq(1L), anyList());
 
         SettlementRunResponse result = settlementService.runSettlement(DATE, SettlementMode.PARALLEL);
@@ -155,7 +158,8 @@ class SettlementServiceImplTest {
         Trade user2TradeA = tradeOf(200L, user2);
         when(tradeRepository.findByStatusAndTradeDateFetchingUserAndInstrument(TradeStatus.PENDING, DATE))
                 .thenReturn(List.of(user1TradeA, user1TradeB, user2TradeA));
-        doThrow(new RuntimeException("boom")).when(clientSettlementProcessor)
+        // lenient(): see runSettlement_whenOneClientFails_othersStillSettle for why.
+        lenient().doThrow(new RuntimeException("boom")).when(clientSettlementProcessor)
                 .settleClient(any(), eq(1L), anyList());
 
         SettlementRunResponse sequential = settlementService.runSettlement(DATE, SettlementMode.SEQUENTIAL);
