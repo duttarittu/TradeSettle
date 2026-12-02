@@ -19,11 +19,15 @@ to explain every line, so clarity beats cleverness.
       `*-test` starters (`spring-boot-starter-webmvc-test`, `-data-jpa-test`, etc.).
     - springdoc-openapi needs the 3.x line (`springdoc-openapi-starter-webmvc-ui:3.2.1`),
       not 2.x — 2.x targets Spring Framework 6 and is not Boot-4 compatible.
-- Spring Web, Spring Data JPA (Hibernate), Spring Validation, Spring Security (JWT)
+- Spring Web, Spring Data JPA (Hibernate), Spring Validation
+- Spring Security + `io.jsonwebtoken:jjwt` 0.12.6 for stateless JWT auth (Day 4) — a
+  self-issued JWT against our own `User` table, not the OAuth2-resource-server stack,
+  since there's no external identity provider involved.
 - PostgreSQL (via Docker), Flyway for schema migrations
-- Redis for caching (added on Day 4)
+- Redis for caching (Day 4), via `spring-boot-starter-data-redis`
 - springdoc-openapi (Swagger UI)
-- JUnit 5, Mockito, AssertJ, Spring Boot Test, Testcontainers
+- JUnit 5, Mockito, AssertJ, Spring Boot Test, Testcontainers (Postgres + Redis), Awaitility
+  (for asserting on `@Async` side effects without a fixed sleep)
 - Docker + docker-compose, GitHub Actions for CI/CD
 - Frontend: React + Vite (in /frontend, added on Day 5)
 
@@ -35,8 +39,9 @@ tradesettle/
 │       ├── config/        # Security, OpenAPI, async/executor, cache config
 │       ├── controller/    # REST controllers only – no business logic
 │       ├── service/       # Business logic (interfaces + impl)
-│       ├── settlement/    # EOD settlement engine (multithreaded)
+│       ├── settlement/    # EOD settlement engine (multithreaded) + scheduler + contract notes
 │       ├── charges/       # Statutory charge calculators
+│       ├── security/      # JwtService, JwtAuthenticationFilter, 401/403 handlers
 │       ├── repository/    # Spring Data JPA repositories
 │       ├── entity/        # JPA entities
 │       ├── dto/           # Request/response records
@@ -56,6 +61,7 @@ tradesettle/
 - **SettlementRun** – id, settlement date, status, trades processed, started/finished time, duration ms
 - **ClientObligation** – settlement run, user, total buy value, total sell value, net amount,
   STT, brokerage, exchange charges, SEBI fee, GST, stamp duty, total charges, net payable/receivable
+- **ContractNote** – settlement run, user, content (text summary of the obligation), created at
 
 ## Business rules
 - ALWAYS use `BigDecimal` for money and prices. Never `double`/`float`.
@@ -80,6 +86,72 @@ tradesettle/
   (mark that client's trades FAILED, log, continue).
 - Shut down executors properly. Explain thread-safety choices in comments.
 - Provide a sequential mode too, so performance can be compared and logged.
+
+## Security (Day 4)
+- Stateless JWT (`spring-boot-starter-security` + jjwt), no sessions, CSRF disabled — there's
+  no session cookie for CSRF to forge against in a bearer-token API, so disabling it is
+  correct, not a shortcut.
+- `POST /api/auth/register` (creates a CLIENT) and `POST /api/auth/login` return
+  `{ token, expiresAt, role }`. Wrong password and unknown email give the identical 401
+  message, so a caller can't enumerate which emails are registered.
+- `JwtAuthenticationFilter` puts a `JwtClaims(userId, email, role)` principal into the
+  `SecurityContext`; controllers read it via `@AuthenticationPrincipal JwtClaims principal` —
+  never trust a client-supplied user id (the old `X-User-Id` header is gone).
+- Roles: `CLIENT`, `ADMIN`. A dev-only `ADMIN` user (`@Profile("dev")`) is seeded on startup
+  from `tradesettle.security.admin.*`.
+- 401/403 bodies match the same `ErrorResponse` shape as every other error
+  (`RestAuthenticationEntryPoint`, `RestAccessDeniedHandler`) — never Spring's default HTML/JSON.
+- Endpoint access rules: see "Endpoint access" below.
+- **Logging in from Swagger UI**: call `POST /api/auth/register` (or log in as the seeded
+  admin — email/password from `tradesettle.security.admin.*`, defaults
+  `admin@tradesettle.local` / `ChangeMe123!`), copy the `token` field from the response, click
+  **Authorize** (top right), and paste just the token (no `Bearer ` prefix — Swagger adds it).
+
+## Caching (Day 4)
+- Redis (`docker-compose.yml` service `redis`, port 6379) via `spring-boot-starter-data-redis`.
+- `RedisCacheManager` (`config/CacheConfig.java`) always uses JSON serialization
+  (`GenericJackson2JsonRedisSerializer`), never Java serialization — a Java-serialized entry
+  only deserializes on the exact same class on the exact same classpath and breaks silently on
+  the next redeploy. TTL and key prefix come from `tradesettle.cache.*`.
+- `InstrumentService.getBySymbol` is `@Cacheable`; `updatePrice` is `@CachePut`, not
+  `@CacheEvict` — it already has the fresh value, so it refreshes the cache immediately instead
+  of leaving a guaranteed-miss gap for the next reader. Always cache the DTO, never the entity.
+- No custom `CacheErrorHandler` yet: Spring's default rethrows if Redis is unreachable, so a
+  cache operation failing currently fails the request rather than degrading to "just hit the
+  database." Worth adding before this goes anywhere beyond local dev.
+
+## Scheduling & async (Day 4)
+- `SettlementScheduler` (`settlement/`) runs the EOD settlement automatically via `@Scheduled`;
+  cron, time zone and an enabled flag all come from `tradesettle.settlement.schedule.*`
+  (default: Mon–Fri 18:30 `Asia/Kolkata`). An already-settled date is logged at INFO and
+  swallowed (not an error); anything else is logged at ERROR with its stack trace — either way
+  the scheduler keeps running for future dates. Disabled in every `@SpringBootTest` via
+  `tradesettle.settlement.schedule.enabled=false`.
+- Two deliberately separate thread pools, named differently so a thread dump shows the split:
+  - `settlementExecutor` (`settle-worker-N`, `tradesettle.settlement.pool-size`) — per-client
+    settlement work.
+  - `notificationExecutor` (`notify-N`, `tradesettle.notifications.executor.*`) — `@Async`
+    contract-note generation, triggered by `SettlementCompletedEvent`. Never shares a pool with
+    settlement, so a slow or saturated notification workload can't starve settlement's own
+    worker threads.
+- `ContractNoteService.onSettlementCompleted` (`@Async @EventListener`) loads every client's
+  obligation for the completed run and, in a loop, builds + logs + saves a contract note for
+  each one; one client's failure is caught and logged, never stopping the rest.
+  `GET /api/contract-notes?date=` returns only the logged-in caller's own notes.
+
+## Endpoint access
+| Endpoint | Who can call it |
+|---|---|
+| `POST /api/auth/register`, `POST /api/auth/login` | Anyone |
+| `GET /swagger-ui.html`, `/swagger-ui/**`, `/v3/api-docs`, `/v3/api-docs/**` | Anyone |
+| `GET /api/instruments`, `GET /api/instruments/{symbol}` | Any logged-in user |
+| `POST /api/instruments`, `PATCH /api/instruments/{symbol}/price` | ADMIN only |
+| `POST /api/trades`, `GET /api/trades`, `GET /api/trades/{id}` | Any logged-in user (own trades only) |
+| `GET /api/portfolio` | Any logged-in user (own portfolio only) |
+| `GET /api/contract-notes` | Any logged-in user (own notes only) |
+| `POST /api/settlement/run`, `GET /api/settlement/runs/{date}`, `GET /api/settlement/obligations` | ADMIN only |
+| `POST /api/dev/generate-trades` | ADMIN only, and only exists when the `dev` profile is active |
+| `POST /api/charges/preview` | Anyone — not yet covered by an authorization rule |
 
 ## Coding conventions
 - Constructor injection only (no field `@Autowired`). Use Lombok sparingly (`@Getter`,
@@ -108,7 +180,8 @@ tradesettle/
   `feat:`, `fix:`, `test:`, `chore:`, `docs:`).
 
 ## Commands
-- Start database: `docker compose up -d postgres`
+- Start database + cache: `docker compose up -d postgres redis`
 - Run backend: `cd backend && mvn spring-boot:run`
 - Run tests: `cd backend && mvn test`
-- Swagger UI: http://localhost:8080/swagger-ui.html
+- Swagger UI: http://localhost:8080/swagger-ui.html (click **Authorize** after logging in — see
+  "Security (Day 4)" above)
