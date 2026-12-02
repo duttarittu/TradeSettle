@@ -16,10 +16,11 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.data.core.TypeInformation;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.tradesettle.config.SecurityConfig;
+import com.tradesettle.config.SecurityTestConfig;
 import com.tradesettle.controller.ChargesController;
 import com.tradesettle.controller.InstrumentController;
 import com.tradesettle.controller.SettlementController;
@@ -35,9 +36,9 @@ import com.tradesettle.service.TradeService;
 // JSON, unmapped URL), and by stubbing the mocked service only where the real
 // trigger needs infrastructure a @WebMvcTest slice doesn't load (a real
 // repository, for the sort-property case).
-// SecurityConfig must be imported: see InstrumentControllerTest for why.
+// SecurityTestConfig must be imported: see InstrumentControllerTest for why.
 @WebMvcTest(controllers = {InstrumentController.class, TradeController.class, ChargesController.class, SettlementController.class})
-@Import(SecurityConfig.class)
+@Import(SecurityTestConfig.class)
 class GlobalExceptionHandlerTest {
 
     @Autowired
@@ -53,6 +54,7 @@ class GlobalExceptionHandlerTest {
     private SettlementService settlementService;
 
     @Test
+    @WithMockUser
     void invalidSortProperty_returns400() throws Exception {
         when(instrumentService.list(any())).thenThrow(
                 new PropertyReferenceException("bogusField", TypeInformation.of(Trade.class), List.of()));
@@ -85,14 +87,16 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    @WithMockUser
     void wrongTypeInPathVariable_returns400() throws Exception {
-        mockMvc.perform(get("/api/trades/not-a-number").header("X-User-Id", "7"))
+        mockMvc.perform(get("/api/trades/not-a-number"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.message").value("Invalid value 'not-a-number' for parameter 'id'"));
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
     void wrongTypeInRequestParam_returns400() throws Exception {
         mockMvc.perform(post("/api/settlement/run").param("date", "2026-01-15").param("mode", "NOT_A_MODE"))
                 .andExpect(status().isBadRequest())
@@ -100,6 +104,7 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
     void missingRequiredRequestParam_returns400() throws Exception {
         mockMvc.perform(get("/api/settlement/obligations"))
                 .andExpect(status().isBadRequest())

@@ -16,10 +16,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.tradesettle.config.SecurityConfig;
+import com.tradesettle.config.SecurityTestConfig;
 import com.tradesettle.dto.ClientObligationResponse;
 import com.tradesettle.dto.SettlementRunResponse;
 import com.tradesettle.entity.SettlementMode;
@@ -28,9 +29,12 @@ import com.tradesettle.exception.ResourceNotFoundException;
 import com.tradesettle.exception.SettlementAlreadyRunException;
 import com.tradesettle.service.SettlementService;
 
-// See InstrumentControllerTest for why SecurityConfig must be imported here.
+// See InstrumentControllerTest for why SecurityTestConfig must be imported here.
+// Every /api/settlement/** endpoint is ADMIN-only, hence the class-level
+// @WithMockUser - every test in this class needs it, with the same role.
 @WebMvcTest(SettlementController.class)
-@Import(SecurityConfig.class)
+@Import(SecurityTestConfig.class)
+@WithMockUser(roles = "ADMIN")
 class SettlementControllerTest {
 
     @Autowired

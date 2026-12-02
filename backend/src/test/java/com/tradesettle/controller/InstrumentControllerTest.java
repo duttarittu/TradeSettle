@@ -18,11 +18,12 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import tools.jackson.databind.ObjectMapper;
-import com.tradesettle.config.SecurityConfig;
+import com.tradesettle.config.SecurityTestConfig;
 import com.tradesettle.dto.InstrumentCreateRequest;
 import com.tradesettle.dto.InstrumentPriceUpdateRequest;
 import com.tradesettle.dto.InstrumentResponse;
@@ -32,11 +33,11 @@ import com.tradesettle.service.InstrumentService;
 
 // @WebMvcTest slices don't pick up application @Configuration classes, so
 // without this import Spring Boot's auto-configured "secure everything"
-// default would apply instead of our actual (currently permit-all)
-// SecurityFilterChain - importing it keeps this test exercising the real
-// security configuration rather than a fake unsecured one.
+// default would apply instead of our actual SecurityFilterChain -
+// SecurityTestConfig brings in SecurityConfig plus everything its filter
+// chain needs (see that class for why plain SecurityConfig isn't enough).
 @WebMvcTest(InstrumentController.class)
-@Import(SecurityConfig.class)
+@Import(SecurityTestConfig.class)
 class InstrumentControllerTest {
 
     @Autowired
@@ -53,6 +54,7 @@ class InstrumentControllerTest {
     }
 
     @Test
+    @WithMockUser
     void list_returnsPagedInstruments() throws Exception {
         when(instrumentService.list(any())).thenReturn(new PageImpl<>(java.util.List.of(sampleResponse()), PageRequest.of(0, 10), 1));
 
@@ -62,6 +64,7 @@ class InstrumentControllerTest {
     }
 
     @Test
+    @WithMockUser
     void getBySymbol_whenFound_returns200() throws Exception {
         when(instrumentService.getBySymbol("INFY")).thenReturn(sampleResponse());
 
@@ -72,6 +75,7 @@ class InstrumentControllerTest {
     }
 
     @Test
+    @WithMockUser
     void getBySymbol_whenNotFound_returns404WithErrorBody() throws Exception {
         when(instrumentService.getBySymbol("MISSING"))
                 .thenThrow(new ResourceNotFoundException("Instrument with symbol 'MISSING' not found"));
@@ -83,6 +87,7 @@ class InstrumentControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
     void create_whenValidRequest_returns201() throws Exception {
         InstrumentCreateRequest request =
                 new InstrumentCreateRequest("TCS", "Tata Consultancy Services Ltd", "INE467B01029", new BigDecimal("4100.00"));
@@ -97,6 +102,7 @@ class InstrumentControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
     void create_whenRequestInvalid_returns400() throws Exception {
         String invalidJson = """
                 {"symbol": "", "name": "", "isin": "short", "lastPrice": -5}
@@ -109,6 +115,7 @@ class InstrumentControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
     void create_whenSymbolAlreadyExists_returns409() throws Exception {
         InstrumentCreateRequest request =
                 new InstrumentCreateRequest("INFY", "Infosys Ltd", "INE009A01021", new BigDecimal("1850.00"));
@@ -122,6 +129,7 @@ class InstrumentControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
     void updatePrice_whenFound_returns200() throws Exception {
         InstrumentPriceUpdateRequest request = new InstrumentPriceUpdateRequest(new BigDecimal("1900.00"));
         when(instrumentService.updatePrice(eq("INFY"), eq(request)))
