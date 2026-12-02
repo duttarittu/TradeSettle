@@ -56,6 +56,11 @@ tradesettle:
   cache:
     key-prefix: "tradesettle::"
     ttl-minutes: 10
+  notifications:
+    executor:
+      core-size: 2
+      max-size: 4
+      queue-capacity: 100
 
 ---
 spring:

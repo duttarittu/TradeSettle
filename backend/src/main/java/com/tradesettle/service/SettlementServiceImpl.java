@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
@@ -28,6 +29,7 @@ import com.tradesettle.repository.ClientObligationRepository;
 import com.tradesettle.repository.SettlementRunRepository;
 import com.tradesettle.repository.TradeRepository;
 import com.tradesettle.settlement.ClientSettlementProcessor;
+import com.tradesettle.settlement.SettlementCompletedEvent;
 
 @Service
 public class SettlementServiceImpl implements SettlementService {
@@ -40,19 +42,22 @@ public class SettlementServiceImpl implements SettlementService {
     private final ClientSettlementProcessor clientSettlementProcessor;
     private final ExecutorService settlementExecutor;
     private final SettlementMapper settlementMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     public SettlementServiceImpl(TradeRepository tradeRepository,
                                   SettlementRunRepository settlementRunRepository,
                                   ClientObligationRepository clientObligationRepository,
                                   ClientSettlementProcessor clientSettlementProcessor,
                                   ExecutorService settlementExecutor,
-                                  SettlementMapper settlementMapper) {
+                                  SettlementMapper settlementMapper,
+                                  ApplicationEventPublisher eventPublisher) {
         this.tradeRepository = tradeRepository;
         this.settlementRunRepository = settlementRunRepository;
         this.clientObligationRepository = clientObligationRepository;
         this.clientSettlementProcessor = clientSettlementProcessor;
         this.settlementExecutor = settlementExecutor;
         this.settlementMapper = settlementMapper;
+        this.eventPublisher = eventPublisher;
     }
 
     // Deliberately NOT @Transactional: every step below already manages its own
@@ -135,6 +140,11 @@ public class SettlementServiceImpl implements SettlementService {
 
         log.info("Settlement for {} completed in {} mode: {} trade(s) total, {} settled, {} failed, took {} ms",
                 run.getSettlementDate(), run.getMode(), totalTrades, counts.settled(), counts.failed(), run.getDurationMs());
+
+        // Published synchronously, but the listener runs @Async on its own
+        // pool - this call returns immediately regardless of how long
+        // building every client's contract note takes.
+        eventPublisher.publishEvent(new SettlementCompletedEvent(saved.getId(), saved.getSettlementDate()));
 
         return saved;
     }

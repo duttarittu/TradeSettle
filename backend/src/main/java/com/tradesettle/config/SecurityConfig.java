@@ -51,7 +51,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PATCH, "/api/instruments/**").hasRole("ADMIN")
                         .requestMatchers("/api/settlement/**").hasRole("ADMIN")
                         .requestMatchers("/api/dev/**").hasRole("ADMIN")
-                        .requestMatchers("/api/trades/**", "/api/portfolio/**").authenticated()
+                        .requestMatchers("/api/trades/**", "/api/portfolio/**", "/api/contract-notes/**").authenticated()
                         // Everything else (including an unmapped URL) is left alone here,
                         // so it still resolves to NoResourceFoundException -> 404 instead
                         // of being turned into a 401/403 before the dispatcher even runs.

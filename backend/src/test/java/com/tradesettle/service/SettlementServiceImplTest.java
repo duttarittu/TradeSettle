@@ -26,6 +26,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 
 import com.tradesettle.dto.SettlementRunResponse;
@@ -59,6 +60,8 @@ class SettlementServiceImplTest {
     private ClientObligationRepository clientObligationRepository;
     @Mock
     private ClientSettlementProcessor clientSettlementProcessor;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     private final SettlementMapper settlementMapper = new SettlementMapper();
 
@@ -75,7 +78,7 @@ class SettlementServiceImplTest {
         executor = Executors.newFixedThreadPool(4);
         settlementService = new SettlementServiceImpl(
                 tradeRepository, settlementRunRepository, clientObligationRepository,
-                clientSettlementProcessor, executor, settlementMapper);
+                clientSettlementProcessor, executor, settlementMapper, eventPublisher);
 
         user1 = new User();
         user1.setId(1L);
